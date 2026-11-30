@@ -4,7 +4,11 @@ const serviceSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     description: { type: String, required: true, trim: true },
-    price: { type: Number, required: true, min: 0 },
+    price: {
+      type: Number,
+      required: true,
+      min: [Number.MIN_VALUE, "سعر الخدمة يجب أن يكون أكبر من صفر"],
+    },
     minQuantity: {
       type: Number,
       required: true,

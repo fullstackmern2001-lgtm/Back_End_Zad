@@ -10,6 +10,7 @@ const stripe = require("stripe")(stripeSecretKey);
 const ApiError = require("../utils/ApiError");
 const ApiFeatures = require("../utils/ApiFeatures");
 const Order = require("../models/orderModel");
+const User = require("../models/userModels");
 const Cart = require("../models/cartModel");
 const CheckoutAttempt = require("../models/checkoutAttemptModel");
 const calcTotalCartPrice = require("../utils/calcTotalCartPrice");
@@ -79,11 +80,58 @@ exports.filterOrderForLoggedUser = asyncHandler(async (req, res, next) => {
 });
 
 exports.getAllOrder = asyncHandler(async (req, res) => {
-  const filter = req.filterObj || {};
+  let filter = req.filterObj || {};
   const queryString = { ...req.query };
+  const { keyword } = queryString;
+  delete queryString.keyword;
 
   if (req.user.role !== "admin") {
     delete queryString.user;
+  }
+
+  if (keyword !== undefined) {
+    if (typeof keyword !== "string" || keyword.length > 100) {
+      throw new ApiError("كلمة البحث غير صالحة أو طويلة جدًا", 400);
+    }
+
+    const trimmedKeyword = keyword.trim();
+    if (trimmedKeyword) {
+      const nameFilters = trimmedKeyword.split(/\s+/).map((term) => {
+        const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return {
+          $or: [
+            { firstName: { $regex: escapedTerm, $options: "i" } },
+            { lastName: { $regex: escapedTerm, $options: "i" } },
+          ],
+        };
+      });
+      const matchingUsers = await User.find(
+        nameFilters.length > 1 ? { $and: nameFilters } : nameFilters[0],
+      )
+        .select("_id")
+        .lean();
+      const searchConditions = [
+        { user: { $in: matchingUsers.map((user) => user._id) } },
+      ];
+
+      if (/^[a-f\d]{1,24}$/i.test(trimmedKeyword)) {
+        searchConditions.push({
+          _id: {
+            $gte: new mongoose.Types.ObjectId(
+              trimmedKeyword.toLowerCase().padEnd(24, "0"),
+            ),
+            $lte: new mongoose.Types.ObjectId(
+              trimmedKeyword.toLowerCase().padEnd(24, "f"),
+            ),
+          },
+        });
+      }
+
+      filter =
+        Object.keys(filter).length > 0
+          ? { $and: [filter, { $or: searchConditions }] }
+          : { $or: searchConditions };
+    }
   }
 
   const apiFeatures = new ApiFeatures(

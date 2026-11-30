@@ -4,6 +4,7 @@ const ApiError = require("../utils/ApiError");
 const Category = require("../models/categoryModel");
 const Service = require("../models/serviceModel");
 const { uploadSingleImage } = require("../middlewares/uploadMiddleware");
+const Factory = require("./handelFactor");
 
 exports.uploadCategorySingleImage = uploadSingleImage("image");
 
@@ -14,13 +15,12 @@ exports.resizeCategoryImage = asyncHandler(async (req, res, next) => {
   next();
 });
 
-exports.getCategories = asyncHandler(async (req, res) => {
-  const categories = await Category.find().sort({ name: 1 });
-  res.status(200).json({
-    status: "success",
-    results: categories.length,
-    data: categories,
-  });
+exports.getCategories = Factory.getAll(Category, "", {
+  sortFields: ["name"],
+  defaultSort: "name",
+  defaultLimit: 50,
+  maxLimit: 50,
+  maxPage: 10000,
 });
 
 exports.getCategory = asyncHandler(async (req, res) => {

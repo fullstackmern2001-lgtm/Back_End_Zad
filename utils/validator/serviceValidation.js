@@ -27,6 +27,24 @@ const imageValidation = check("image")
   .isURL()
   .withMessage("الصورة يجب أن تكون رابط صالح");
 
+const priceValidation = (required) => {
+  const validation = check("price");
+  if (required) {
+    validation
+      .notEmpty()
+      .withMessage("الرجاء إدخال سعر الخدمة")
+      .bail();
+  } else {
+    validation.optional();
+  }
+
+  return validation
+    .isFloat({ gt: 0 })
+    .withMessage("سعر الخدمة يجب أن يكون أكبر من صفر");
+};
+
+exports.priceValidation = priceValidation;
+
 exports.CreateServiceValidation = [
   check("name")
     .trim()
@@ -48,11 +66,7 @@ exports.CreateServiceValidation = [
     .bail()
     .isLength({ max: 5000 })
     .withMessage("وصف الخدمة طويل جدًا"),
-  check("price")
-    .notEmpty()
-    .withMessage("الرجاء إدخال سعر الخدمة")
-    .isFloat({ min: 0 })
-    .withMessage("سعر الخدمة يجب أن يكون رقمًا صالحًا"),
+  priceValidation(true),
   check("minQuantity")
     .notEmpty()
     .withMessage("الرجاء إدخال أقل كمية للتبرع")
@@ -95,10 +109,7 @@ exports.UpdateServiceValidation = [
     .bail()
     .isLength({ max: 5000 })
     .withMessage("وصف الخدمة طويل جدًا"),
-  check("price")
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage("سعر الخدمة يجب أن يكون رقمًا صالحًا"),
+  priceValidation(false),
   check("minQuantity")
     .optional()
     .isInt({ min: 1 })

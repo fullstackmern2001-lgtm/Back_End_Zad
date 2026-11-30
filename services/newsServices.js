@@ -14,14 +14,12 @@ exports.uploadNewsImage = asyncHandler(async (req, res, next) => {
 });
 
 exports.createNews = Factory.createOne(News);
-exports.getNews = asyncHandler(async (req, res) => {
-  const news = await News.find().sort({ publishedAt: -1, createdAt: -1 });
-
-  res.status(200).json({
-    status: "success",
-    results: news.length,
-    data: news,
-  });
+exports.getNews = Factory.getAll(News, "", {
+  sortFields: ["publishedAt", "createdAt"],
+  defaultSort: "-publishedAt,-createdAt",
+  defaultLimit: 50,
+  maxLimit: 50,
+  maxPage: 10000,
 });
 exports.getOneNews = Factory.getOne(News);
 exports.updateNews = Factory.updateOne(News);

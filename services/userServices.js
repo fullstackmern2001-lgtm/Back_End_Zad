@@ -85,12 +85,68 @@ exports.changePassword = asyncHandler(async (req, res, next) => {
 });
 
 exports.getAdminAccounts = asyncHandler(async (req, res) => {
-  const accounts = await User.find()
+  const { page: pageValue, limit: limitValue, keyword } = req.query;
+  const parsePaginationValue = (value, field, defaultValue, maximum) => {
+    if (value === undefined) return defaultValue;
+    if (
+      typeof value !== "string" ||
+      !/^[1-9]\d*$/.test(value) ||
+      !Number.isSafeInteger(Number(value)) ||
+      Number(value) > maximum
+    ) {
+      throw new ApiError(
+        `قيمة ${field} يجب أن تكون عددًا صحيحًا بين 1 و${maximum}`,
+        400,
+      );
+    }
+    return Number(value);
+  };
+  const unknownQuery = Object.keys(req.query).find(
+    (field) => !["page", "limit", "keyword"].includes(field),
+  );
+  if (unknownQuery) {
+    throw new ApiError(`معامل الاستعلام ${unknownQuery} غير مسموح`, 400);
+  }
+  if (keyword !== undefined && (typeof keyword !== "string" || keyword.length > 100)) {
+    throw new ApiError("كلمة البحث غير صالحة أو طويلة جدًا", 400);
+  }
+
+  const page = parsePaginationValue(pageValue, "page", 1, 10000);
+  const limit = parsePaginationValue(limitValue, "limit", 10, 50);
+  const filter = {};
+  if (keyword?.trim()) {
+    const searchTerms = keyword.trim().split(/\s+/);
+    filter.$and = searchTerms.map((term) => {
+      const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const expression = new RegExp(escapedTerm, "i");
+      return {
+        $or: [
+          { firstName: expression },
+          { lastName: expression },
+          { email: expression },
+        ],
+      };
+    });
+  }
+
+  const totalItems = await User.countDocuments(filter);
+  const accounts = await User.find(filter)
     .select("firstName lastName email role isActive createdAt")
-    .sort({ createdAt: -1 });
+    .sort({ createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit);
+  const numberOfPages = Math.ceil(totalItems / limit);
 
   res.status(200).json({
     results: accounts.length,
+    paginationResult: {
+      currentPage: page,
+      limit,
+      totalItems,
+      numberOfPages,
+      ...(page > 1 ? { prev: page - 1 } : {}),
+      ...(page < numberOfPages ? { next: page + 1 } : {}),
+    },
     data: accounts,
   });
 });
